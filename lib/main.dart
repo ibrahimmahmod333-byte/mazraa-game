@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -39,10 +40,7 @@ class WelcomeScreen extends StatelessWidget {
           width: double.infinity,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [
-                Color(0xFF1F633A),
-                Color(0xFFB7D98B),
-              ],
+              colors: [Color(0xFF1F633A), Color(0xFFB7D98B)],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -226,6 +224,8 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
+// المحاصيل
+
 class Crop {
   final String name;
   final String emoji;
@@ -267,6 +267,112 @@ class PlantedCrop {
   bool get ready => remaining == 0;
 }
 
+// الحيوانات
+
+class Animal {
+  final String id;
+  final String name;
+  final String emoji;
+  final int buyPrice;
+  final int feedPrice;
+  final String product;
+  final String productEmoji;
+  final int productSellPrice;
+  final int productionSeconds;
+
+  const Animal({
+    required this.id,
+    required this.name,
+    required this.emoji,
+    required this.buyPrice,
+    required this.feedPrice,
+    required this.product,
+    required this.productEmoji,
+    required this.productSellPrice,
+    required this.productionSeconds,
+  });
+}
+
+const List<Animal> allAnimals = [
+  Animal(
+    id: 'cow',
+    name: 'بقرة',
+    emoji: '🐄',
+    buyPrice: 300,
+    feedPrice: 10,
+    product: 'لبن',
+    productEmoji: '🥛',
+    productSellPrice: 30,
+    productionSeconds: 300,
+  ),
+  Animal(
+    id: 'buffalo',
+    name: 'جاموسة',
+    emoji: '🐃',
+    buyPrice: 400,
+    feedPrice: 12,
+    product: 'لبن جاموسي',
+    productEmoji: '🥛',
+    productSellPrice: 40,
+    productionSeconds: 360,
+  ),
+  Animal(
+    id: 'sheep',
+    name: 'خروف',
+    emoji: '🐑',
+    buyPrice: 200,
+    feedPrice: 8,
+    product: 'صوف',
+    productEmoji: '🧶',
+    productSellPrice: 35,
+    productionSeconds: 600,
+  ),
+  Animal(
+    id: 'goat',
+    name: 'ماعز',
+    emoji: '🐐',
+    buyPrice: 180,
+    feedPrice: 7,
+    product: 'لبن ماعز',
+    productEmoji: '🥛',
+    productSellPrice: 25,
+    productionSeconds: 300,
+  ),
+  Animal(
+    id: 'chicken',
+    name: 'دجاجة',
+    emoji: '🐔',
+    buyPrice: 80,
+    feedPrice: 3,
+    product: 'بيض',
+    productEmoji: '🥚',
+    productSellPrice: 10,
+    productionSeconds: 180,
+  ),
+  Animal(
+    id: 'duck',
+    name: 'بطة',
+    emoji: '🦆',
+    buyPrice: 100,
+    feedPrice: 4,
+    product: 'بيض بط',
+    productEmoji: '🥚',
+    productSellPrice: 15,
+    productionSeconds: 240,
+  ),
+  Animal(
+    id: 'bee',
+    name: 'خلية نحل',
+    emoji: '🐝',
+    buyPrice: 250,
+    feedPrice: 5,
+    product: 'عسل',
+    productEmoji: '🍯',
+    productSellPrice: 50,
+    productionSeconds: 900,
+  ),
+];
+
 class FarmScreen extends StatefulWidget {
   const FarmScreen({super.key});
 
@@ -285,12 +391,21 @@ class _FarmScreenState extends State<FarmScreen> {
   final Map<String, int> seeds = {};
   final Map<String, int> inventory = {};
 
+  final Map<String, int> animalCounts = {};
+  final Map<String, int> animalProducts = {};
+  final Map<String, int> animalLastFed = {};
+
+  int barnCapacity = 10;
+
   Crop? selectedCrop;
   Timer? gameTimer;
   bool loading = true;
 
   static const int xpPerHarvest = 20;
   static const int levelTimeBonus = 10 * 60;
+
+  int get totalAnimals =>
+      animalCounts.values.fold(0, (sum, count) => sum + count);
 
   int requiredXp(int currentLevel) {
     const levels = [
@@ -349,6 +464,12 @@ class _FarmScreenState extends State<FarmScreen> {
       inventory[crop.name] = 0;
     }
 
+    for (final animal in allAnimals) {
+      animalCounts[animal.id] = 0;
+      animalProducts[animal.id] = 0;
+      animalLastFed[animal.id] = 0;
+    }
+
     loadGame();
 
     gameTimer = Timer.periodic(
@@ -386,6 +507,10 @@ class _FarmScreenState extends State<FarmScreen> {
             'growSeconds': planted.growSeconds,
           };
         }).toList(),
+        'animalCounts': animalCounts,
+        'animalProducts': animalProducts,
+        'animalLastFed': animalLastFed,
+        'barnCapacity': barnCapacity,
       };
 
       await prefs.setString('mazraa_save', jsonEncode(data));
@@ -405,6 +530,7 @@ class _FarmScreenState extends State<FarmScreen> {
         coins = (data['coins'] as num?)?.toInt() ?? 100;
         level = (data['level'] as num?)?.toInt() ?? 1;
         xp = (data['xp'] as num?)?.toInt() ?? 0;
+        barnCapacity = (data['barnCapacity'] as num?)?.toInt() ?? 10;
 
         final savedSeeds = data['seeds'] as Map? ?? {};
         final savedInventory = data['inventory'] as Map? ?? {};
@@ -437,6 +563,21 @@ class _FarmScreenState extends State<FarmScreen> {
               ((item['growSeconds'] ?? crop.growSeconds) as num).toInt(),
             );
           }
+        }
+
+        final savedAnimals = data['animalCounts'] as Map? ?? {};
+        final savedProducts = data['animalProducts'] as Map? ?? {};
+        final savedLastFed = data['animalLastFed'] as Map? ?? {};
+
+        for (final animal in allAnimals) {
+          animalCounts[animal.id] =
+              (savedAnimals[animal.id] as num?)?.toInt() ?? 0;
+
+          animalProducts[animal.id] =
+              (savedProducts[animal.id] as num?)?.toInt() ?? 0;
+
+          animalLastFed[animal.id] =
+              (savedLastFed[animal.id] as num?)?.toInt() ?? 0;
         }
       }
     } catch (e) {
@@ -612,6 +753,333 @@ class _FarmScreenState extends State<FarmScreen> {
     unawaited(saveGame());
   }
 
+  // شراء حيوان
+
+  void buyAnimal(Animal animal) {
+    if (totalAnimals >= barnCapacity) {
+      message('الحظيرة ممتلئة! اشترِ حظيرة أكبر أولاً');
+      return;
+    }
+
+    if (coins < animal.buyPrice) {
+      message('عملاتك غير كافية لشراء ${animal.name}');
+      return;
+    }
+
+    setState(() {
+      coins -= animal.buyPrice;
+      animalCounts[animal.id] = animalCounts[animal.id]! + 1;
+    });
+
+    unawaited(saveGame());
+    message('🎉 اشتريت ${animal.name}');
+  }
+
+  // شراء حظيرة إضافية
+
+  void buyBarn() {
+    const price = 500;
+
+    if (coins < price) {
+      message('تحتاج 500 عملة لشراء حظيرة');
+      return;
+    }
+
+    setState(() {
+      coins -= price;
+      barnCapacity += 10;
+    });
+
+    unawaited(saveGame());
+    message('🏠 تم توسيع الحظيرة! السعة الجديدة $barnCapacity');
+  }
+
+  // إطعام الحيوان وبدء الإنتاج
+
+  void feedAnimal(Animal animal) {
+    final count = animalCounts[animal.id] ?? 0;
+
+    if (count <= 0) {
+      message('لا تمتلك ${animal.name}');
+      return;
+    }
+
+    if (coins < animal.feedPrice) {
+      message('عملاتك غير كافية لشراء العلف');
+      return;
+    }
+
+    final lastFed = animalLastFed[animal.id] ?? 0;
+
+    if (lastFed > 0) {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final elapsed = now - lastFed;
+
+      if (elapsed < animal.productionSeconds) {
+        message('الحيوان يتغذى بالفعل، انتظر حتى يجهز الإنتاج');
+        return;
+      }
+
+      message('اجمع الإنتاج السابق أولاً');
+      return;
+    }
+
+    setState(() {
+      coins -= animal.feedPrice;
+      animalLastFed[animal.id] =
+          DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    });
+
+    unawaited(saveGame());
+    message('🌽 تم إطعام ${animal.name}');
+  }
+
+  // جمع إنتاج الحيوانات
+
+  void collectAnimalProduct(Animal animal) {
+    final count = animalCounts[animal.id] ?? 0;
+    final lastFed = animalLastFed[animal.id] ?? 0;
+
+    if (count <= 0 || lastFed == 0) {
+      message('أطعم الحيوان أولاً');
+      return;
+    }
+
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final elapsed = now - lastFed;
+
+    if (elapsed < animal.productionSeconds) {
+      message(
+        'الإنتاج يحتاج ${formatTime(animal.productionSeconds - elapsed)}',
+      );
+      return;
+    }
+
+    setState(() {
+      animalProducts[animal.id] =
+          (animalProducts[animal.id] ?? 0) + count;
+      animalLastFed[animal.id] = 0;
+    });
+
+    unawaited(saveGame());
+    message('🎉 جمعت ${count} من ${animal.product}');
+  }
+
+  // بيع منتجات الحيوانات
+
+  void sellAnimalProduct(Animal animal) {
+    final amount = animalProducts[animal.id] ?? 0;
+
+    if (amount <= 0) {
+      message('لا يوجد ${animal.product} للبيع');
+      return;
+    }
+
+    final earned = amount * animal.productSellPrice;
+
+    setState(() {
+      animalProducts[animal.id] = 0;
+      coins += earned;
+    });
+
+    unawaited(saveGame());
+    message('💰 بعت ${animal.product} وربحت $earned عملة');
+  }
+
+  // تكاثر الحيوانات
+
+  void breedAnimal(Animal animal) {
+    final count = animalCounts[animal.id] ?? 0;
+
+    if (count < 2) {
+      message('تحتاج إلى حيوانين من نفس النوع للتكاثر');
+      return;
+    }
+
+    if (totalAnimals >= barnCapacity) {
+      message('الحظيرة ممتلئة، وسّع الحظيرة أولاً');
+      return;
+    }
+
+    const breedingPrice = 50;
+
+    if (coins < breedingPrice) {
+      message('تحتاج 50 عملة لرعاية التكاثر');
+      return;
+    }
+
+    setState(() {
+      coins -= breedingPrice;
+      animalCounts[animal.id] = count + 1;
+    });
+
+    unawaited(saveGame());
+    message('🐣 تمت إضافة ${animal.name} جديد إلى المزرعة');
+  }
+
+  // واجهة الحيوانات
+
+  void openAnimals() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: const Text('🐄 حيوانات المزرعة'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    Card(
+                      color: const Color(0xFFE8F5E9),
+                      child: ListTile(
+                        leading: const Text('🏠', style: TextStyle(fontSize: 30)),
+                        title: const Text('الحظيرة'),
+                        subtitle: Text(
+                          'الحيوانات: $totalAnimals / $barnCapacity',
+                        ),
+                        trailing: FilledButton(
+                          onPressed: () {
+                            buyBarn();
+                            refresh(() {});
+                          },
+                          child: const Text('توسيع 500'),
+                        ),
+                      ),
+                    ),
+                    const Divider(),
+                    ...allAnimals.map((animal) {
+                      final count = animalCounts[animal.id] ?? 0;
+                      final products = animalProducts[animal.id] ?? 0;
+                      final lastFed = animalLastFed[animal.id] ?? 0;
+
+                      int remaining = 0;
+                      if (lastFed > 0) {
+                        final now =
+                            DateTime.now().millisecondsSinceEpoch ~/ 1000;
+                        remaining = (animal.productionSeconds -
+                                (now - lastFed))
+                            .clamp(0, animal.productionSeconds);
+                      }
+
+                      return Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    animal.emoji,
+                                    style: const TextStyle(fontSize: 35),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          animal.name,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 17,
+                                          ),
+                                        ),
+                                        Text('العدد: $count'),
+                                        Text(
+                                          'إنتاج: ${animal.product} ${animal.productEmoji}',
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text('${animal.buyPrice} 🪙'),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              if (count == 0)
+                                FilledButton(
+                                  onPressed: () {
+                                    buyAnimal(animal);
+                                    refresh(() {});
+                                  },
+                                  child: const Text('شراء الحيوان'),
+                                )
+                              else ...[
+                                Text(
+                                  lastFed == 0
+                                      ? '🍽️ يحتاج إلى الطعام'
+                                      : remaining == 0
+                                          ? '✅ الإنتاج جاهز للجمع'
+                                          : '⏳ باقي ${formatTime(remaining)}',
+                                ),
+                                Text(
+                                  'المنتج المخزن: $products',
+                                ),
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: 6,
+                                  children: [
+                                    FilledButton.tonal(
+                                      onPressed: () {
+                                        feedAnimal(animal);
+                                        refresh(() {});
+                                      },
+                                      child: const Text('إطعام'),
+                                    ),
+                                    FilledButton.tonal(
+                                      onPressed: () {
+                                        collectAnimalProduct(animal);
+                                        refresh(() {});
+                                      },
+                                      child: const Text('جمع الإنتاج'),
+                                    ),
+                                    FilledButton.tonal(
+                                      onPressed: () {
+                                        sellAnimalProduct(animal);
+                                        refresh(() {});
+                                      },
+                                      child: const Text('بيع المنتج'),
+                                    ),
+                                    OutlinedButton(
+                                      onPressed: () {
+                                        breedAnimal(animal);
+                                        refresh(() {});
+                                      },
+                                      child: const Text('تكاثر 50'),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  'سعر بيع الوحدة: ${animal.productSellPrice} عملة',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('إغلاق'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void openStore() {
     showDialog(
       context: context,
@@ -627,12 +1095,10 @@ class _FarmScreenState extends State<FarmScreen> {
                   children: [
                     Text('رصيدك: 🪙 $coins'),
                     const Divider(),
-
                     const Text(
                       '🌱 شراء البذور',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-
                     ...allCrops.map(
                       (crop) => ListTile(
                         leading: Text(
@@ -652,14 +1118,11 @@ class _FarmScreenState extends State<FarmScreen> {
                         ),
                       ),
                     ),
-
                     const Divider(),
-
                     const Text(
                       '🧺 بيع المحاصيل',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-
                     ...allCrops.map(
                       (crop) => ListTile(
                         leading: Text(crop.emoji),
@@ -679,9 +1142,7 @@ class _FarmScreenState extends State<FarmScreen> {
                         ),
                       ),
                     ),
-
                     const Divider(),
-
                     const Text(
                       '🏡 شراء أرض جديدة',
                       style: TextStyle(
@@ -689,12 +1150,8 @@ class _FarmScreenState extends State<FarmScreen> {
                         fontSize: 18,
                       ),
                     ),
-
                     ListTile(
-                      leading: const Text(
-                        '🌱',
-                        style: TextStyle(fontSize: 28),
-                      ),
+                      leading: const Text('🌱', style: TextStyle(fontSize: 28)),
                       title: const Text('قطعة أرض جديدة'),
                       subtitle: const Text('السعر: 500 عملة'),
                       trailing: FilledButton(
@@ -894,10 +1351,8 @@ class _FarmScreenState extends State<FarmScreen> {
                       ),
                     ),
                   ),
-
                   levelCard(),
                   const SizedBox(height: 12),
-
                   const Text(
                     '🏡 مزرعتي',
                     style: TextStyle(
@@ -905,9 +1360,7 @@ class _FarmScreenState extends State<FarmScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 10),
-
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
@@ -916,9 +1369,7 @@ class _FarmScreenState extends State<FarmScreen> {
                       building('🚜', 'المزرعة'),
                     ],
                   ),
-
                   const SizedBox(height: 18),
-
                   const Text(
                     '🌱 أرض الزراعة',
                     style: TextStyle(
@@ -926,9 +1377,7 @@ class _FarmScreenState extends State<FarmScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 10),
-
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -944,9 +1393,7 @@ class _FarmScreenState extends State<FarmScreen> {
                       return plotCard(index);
                     },
                   ),
-
                   const SizedBox(height: 20),
-
                   const Text(
                     '🌾 اختر البذور',
                     style: TextStyle(
@@ -954,9 +1401,7 @@ class _FarmScreenState extends State<FarmScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 10),
-
                   ...allCrops.map(
                     (crop) => Card(
                       child: ListTile(
@@ -983,9 +1428,7 @@ class _FarmScreenState extends State<FarmScreen> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 20),
-
                   const Text(
                     '🧺 مخزون المحاصيل',
                     style: TextStyle(
@@ -993,7 +1436,6 @@ class _FarmScreenState extends State<FarmScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   ...allCrops.map(
                     (crop) => ListTile(
                       leading: Text(crop.emoji),
@@ -1001,15 +1443,33 @@ class _FarmScreenState extends State<FarmScreen> {
                       trailing: Text('${inventory[crop.name]}'),
                     ),
                   ),
-
                   const SizedBox(height: 20),
-
+                  Card(
+                    child: ListTile(
+                      leading: const Text('🐄', style: TextStyle(fontSize: 35)),
+                      title: const Text(
+                        'حيوانات المزرعة',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        'عدد الحيوانات: $totalAnimals / $barnCapacity',
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios),
+                      onTap: openAnimals,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: openAnimals,
+                    icon: const Icon(Icons.pets),
+                    label: const Text('الحيوانات والحظائر'),
+                  ),
+                  const SizedBox(height: 10),
                   FilledButton.icon(
                     onPressed: openStore,
                     icon: const Icon(Icons.store),
                     label: const Text('افتح متجر المزرعة'),
                   ),
-
                   const SizedBox(height: 20),
                 ],
               ),
