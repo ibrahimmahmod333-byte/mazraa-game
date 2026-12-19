@@ -1244,57 +1244,101 @@ class _FarmScreenState extends State<FarmScreen> {
   }
 
   Widget plotCard(int index) {
-    final planted = plots[index];
-    final crop = planted?.crop;
-    final ready = planted?.ready ?? false;
+  final planted = plots[index];
+  final crop = planted?.crop;
+  final ready = planted?.ready ?? false;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF69A64B),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFF397334),
-          width: 2,
-        ),
+  double progress = 0;
+
+  if (planted != null) {
+    progress = ((planted.growSeconds - planted.remaining) /
+            planted.growSeconds)
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
+  String emoji = '🟫';
+
+  if (planted != null) {
+    if (ready) {
+      emoji = crop!.emoji;
+    } else if (progress < 0.33) {
+      emoji = '🌱';
+    } else if (progress < 0.66) {
+      emoji = '🌿';
+    } else {
+      emoji = '🌾';
+    }
+  }
+
+  return Container(
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [
+          Color(0xFF85C65B),
+          Color(0xFF397334),
+        ],
       ),
-      child: Center(
-        child: InkWell(
-          onTap: () => plant(index),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                crop == null
-                    ? '🟫'
-                    : ready
-                        ? crop.emoji
-                        : '🌱',
-                style: const TextStyle(fontSize: 32),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(
+        color: const Color(0xFF397334),
+        width: 2,
+      ),
+    ),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => plant(index),
+      child: Padding(
+        padding: const EdgeInsets.all(5),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              emoji,
+              style: const TextStyle(fontSize: 36),
+            ),
+            Text(
+              crop?.name ?? 'أرض فارغة',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
               ),
-              Text(
-                crop?.name ?? 'أرض فارغة',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
+            ),
+            if (planted != null) ...[
+              if (ready)
+                const Text(
+                  '✅ جاهز للحصاد',
+                  style: TextStyle(color: Colors.white),
+                )
+              else ...[
+                LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: Colors.white,
                 ),
-              ),
-              if (planted != null)
                 Text(
-                  ready
-                      ? 'جاهز للحصاد'
-                      : formatTime(planted.remaining),
+                  formatTime(planted.remaining),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,
-                    fontWeight: FontWeight.bold,
                   ),
                 ),
-            ],
-          ),
+              ],
+            ] else
+              const Text(
+                'اضغط للزراعة',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                ),
+              ),
+          ],
         ),
       ),
-    );
-  }  Widget animalPensArea() {
+    ),
+  );
+}
+ Widget animalPensArea() {
     final ownedAnimals = allAnimals
         .where((animal) => (animalCounts[animal.id] ?? 0) > 0)
         .toList();
