@@ -7,6 +7,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(const MazraaApp());
+}
 
   // تشغيل الإعلانات في الخلفية دون تعطيل فتح اللعبة
   unawaited(MobileAds.instance.initialize());
