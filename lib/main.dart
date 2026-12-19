@@ -1294,6 +1294,82 @@ class _FarmScreenState extends State<FarmScreen> {
         ),
       ),
     );
+  }  Widget animalPensArea() {
+    final ownedAnimals = allAnimals
+        .where((animal) => (animalCounts[animal.id] ?? 0) > 0)
+        .toList();
+
+    return Card(
+      color: const Color(0xFFE8F5E9),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '🐾 حظائر الحيوانات داخل المزرعة',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (ownedAnimals.isEmpty)
+              const Text(
+                'لا توجد حيوانات حتى الآن',
+                textAlign: TextAlign.center,
+              )
+            else
+              ...ownedAnimals.map((animal) {
+                final count = animalCounts[animal.id] ?? 0;
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF8E7),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.brown.shade300,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        animal.emoji,
+                        style: const TextStyle(fontSize: 38),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'حظيرة ${animal.name}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            Text('عدد الحيوانات: $count'),
+                            Text(
+                              'الإنتاج: ${animal.product} ${animal.productEmoji}',
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Text(
+                        '🏠',
+                        style: TextStyle(fontSize: 30),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -1361,7 +1437,7 @@ class _FarmScreenState extends State<FarmScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
+                                    Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       building('🏡', 'البيت'),
@@ -1369,6 +1445,8 @@ class _FarmScreenState extends State<FarmScreen> {
                       building('🚜', 'المزرعة'),
                     ],
                   ),
+                  const SizedBox(height: 15),
+                  animalPensArea(),
                   const SizedBox(height: 18),
                   const Text(
                     '🌱 أرض الزراعة',
