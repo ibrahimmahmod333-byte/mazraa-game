@@ -1,10 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-void main() => runApp(const MazraaApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await MobileAds.instance.initialize();
+  runApp(const MazraaApp());
+}
 
 class MazraaApp extends StatelessWidget {
   const MazraaApp({super.key});
@@ -237,7 +241,6 @@ class Crop {
   );
 }
 
-// أوقات نمو المحاصيل بالثواني
 const List<Crop> allCrops = [
   Crop('قمح', '🌾', 10, 15, 30 * 60),
   Crop('جزر', '🥕', 8, 13, 45 * 60),
@@ -250,15 +253,19 @@ const List<Crop> allCrops = [
 class PlantedCrop {
   final Crop crop;
   final int plantedAt;
+  final int growSeconds;
 
-  PlantedCrop(this.crop, this.plantedAt);
+  PlantedCrop(
+    this.crop,
+    this.plantedAt,
+    this.growSeconds,
+  );
 
   int get remaining {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final elapsed = now - plantedAt;
 
-    return (crop.growSeconds - elapsed)
-        .clamp(0, crop.growSeconds);
+    return (growSeconds - elapsed).clamp(0, growSeconds);
   }
 
   bool get ready => remaining == 0;
@@ -273,15 +280,70 @@ class FarmScreen extends StatefulWidget {
 
 class _FarmScreenState extends State<FarmScreen> {
   int coins = 100;
+  int level = 1;
+  int xp = 0;
 
   final List<PlantedCrop?> plots = List.filled(9, null);
   final Map<String, int> seeds = {};
   final Map<String, int> inventory = {};
 
+  final Set<int> adLoadingPlots = {};
+
   Crop? selectedCrop;
 
   Timer? gameTimer;
   bool loading = true;
+
+  static const int xpPerHarvest = 20;
+  static const int levelTimeBonus = 10 * 60;
+
+  int requiredXp(int currentLevel) {
+    const levels = [
+      100, 250, 500, 800, 1200,
+      1700, 2300, 3000, 3800, 5000,
+      6200, 7500, 9000, 10700, 12500,
+      14500, 16700, 19000, 21500, 24500,
+      28000, 32000, 36500, 42000, 50000,
+    ];
+
+    if (currentLevel <= 25) {
+      return levels[currentLevel - 1];
+    }
+
+    return 50000 + ((currentLevel - 25) * 10000);
+  }
+
+  int rewardCoins(int rewardLevel) {
+    const rewards = [
+      100, 200, 300, 500, 700,
+      900, 1100, 1300, 1500, 1800,
+      2000, 2300, 2600, 2900, 3200,
+      3500, 4000, 4300, 4700, 5000,
+      5500, 6000, 7000, 8000, 10000,
+    ];
+
+    if (rewardLevel <= 25) {
+      return rewards[rewardLevel - 1];
+    }
+
+    return 10000;
+  }
+
+  int rewardSeeds(int rewardLevel) {
+    const rewards = [
+      5, 10, 15, 20, 25,
+      30, 35, 40, 45, 50,
+      60, 70, 80, 90, 100,
+      110, 120, 130, 140, 150,
+      170, 190, 210, 230, 250,
+    ];
+
+    if (rewardLevel <= 25) {
+      return rewards[rewardLevel - 1];
+    }
+
+    return 250;
+  }
 
   @override
   void initState() {
@@ -315,6 +377,8 @@ class _FarmScreenState extends State<FarmScreen> {
 
     final data = {
       'coins': coins,
+      'level': level,
+      'xp': xp,
       'seeds': seeds,
       'inventory': inventory,
       'plots': plots.map((planted) {
@@ -323,6 +387,7 @@ class _FarmScreenState extends State<FarmScreen> {
         return {
           'name': planted.crop.name,
           'plantedAt': planted.plantedAt,
+          'growSeconds': planted.growSeconds,
         };
       }).toList(),
     };
@@ -339,16 +404,21 @@ class _FarmScreenState extends State<FarmScreen> {
         final data = jsonDecode(saved);
 
         coins = data['coins'] ?? 100;
+        level = data['level'] ?? 1;
+        xp = data['xp'] ?? 0;
+
+        final savedSeeds = data['seeds'] ?? {};
+        final savedInventory = data['inventory'] ?? {};
 
         for (final crop in allCrops) {
           seeds[crop.name] =
-              (data['seeds'][crop.name] ?? 0) as int;
+              (savedSeeds[crop.name] ?? 0) as int;
 
           inventory[crop.name] =
-              (data['inventory'][crop.name] ?? 0) as int;
+              (savedInventory[crop.name] ?? 0) as int;
         }
 
-        final savedPlots = data['plots'] as List;
+        final savedPlots = data['plots'] as List? ?? [];
 
         for (int i = 0;
             i < plots.length && i < savedPlots.length;
@@ -363,6 +433,7 @@ class _FarmScreenState extends State<FarmScreen> {
             plots[i] = PlantedCrop(
               crop,
               item['plantedAt'] as int,
+              (item['growSeconds'] ?? crop.growSeconds) as int,
             );
           }
         }
@@ -396,6 +467,40 @@ class _FarmScreenState extends State<FarmScreen> {
     }
 
     return '$secs ثانية';
+  }
+
+  void gainXp(int amount) {
+    bool leveledUp = false;
+    final List<String> rewards = [];
+
+    setState(() {
+      xp += amount;
+
+      while (xp >= requiredXp(level)) {
+        xp -= requiredXp(level);
+        level++;
+
+        final earnedCoins = rewardCoins(level);
+        final earnedSeeds = rewardSeeds(level);
+
+        coins += earnedCoins;
+        seeds['قمح'] = (seeds['قمح'] ?? 0) + earnedSeeds;
+
+        rewards.add(
+          'المستوى $level: $earnedCoins عملة و$earnedSeeds بذرة قمح',
+        );
+
+        leveledUp = true;
+      }
+    });
+
+    unawaited(saveGame());
+
+    if (leveledUp) {
+      message('🎉 مبروك! ${rewards.join(' | ')}');
+    } else {
+      message('⭐ حصلت على $amount نقطة خبرة');
+    }
   }
 
   void buySeed(Crop crop) {
@@ -448,17 +553,23 @@ class _FarmScreenState extends State<FarmScreen> {
       return;
     }
 
+    final extraTime = (level - 1) * levelTimeBonus;
+
     setState(() {
       seeds[crop.name] = seeds[crop.name]! - 1;
 
       plots[index] = PlantedCrop(
         crop,
         DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        crop.growSeconds + extraTime,
       );
     });
 
     unawaited(saveGame());
-    message('تمت زراعة ${crop.name} 🌱');
+
+    message(
+      'تمت زراعة ${crop.name} 🌱 مدة النمو ${formatTime(crop.growSeconds + extraTime)}',
+    );
   }
 
   void harvest(int index) {
@@ -479,8 +590,79 @@ class _FarmScreenState extends State<FarmScreen> {
           inventory[planted.crop.name]! + 1;
     });
 
-    unawaited(saveGame());
+    gainXp(xpPerHarvest);
     message('تم حصاد ${planted.crop.name} 🎉');
+  }
+
+  void watchAdToReduceTime(int index) {
+    final planted = plots[index];
+
+    if (planted == null || planted.ready) {
+      return;
+    }
+
+    if (adLoadingPlots.contains(index)) return;
+
+    setState(() => adLoadingPlots.add(index));
+
+    RewardedAd.load(
+      adUnitId: 'ca-app-pub-3940256099942544/5224354917',
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          if (!mounted) {
+            ad.dispose();
+            return;
+          }
+
+          ad.fullScreenContentCallback =
+              FullScreenContentCallback(
+            onAdDismissedFullScreenContent: (ad) {
+              ad.dispose();
+
+              if (mounted) {
+                setState(() => adLoadingPlots.remove(index));
+              }
+            },
+            onAdFailedToShowFullScreenContent: (ad, error) {
+              ad.dispose();
+
+              if (mounted) {
+                setState(() => adLoadingPlots.remove(index));
+                message('تعذر عرض الإعلان');
+              }
+            },
+          );
+
+          ad.show(
+            onUserEarnedReward: (ad, reward) {
+              if (!mounted) return;
+
+              final current = plots[index];
+
+              if (current == null || current.ready) return;
+
+              setState(() {
+                plots[index] = PlantedCrop(
+                  current.crop,
+                  current.plantedAt - (5 * 60),
+                  current.growSeconds,
+                );
+              });
+
+              unawaited(saveGame());
+              message('🎁 تم تقليل وقت الزراعة 5 دقائق!');
+            },
+          );
+        },
+        onAdFailedToLoad: (error) {
+          if (mounted) {
+            setState(() => adLoadingPlots.remove(index));
+            message('الإعلان غير متاح حاليًا، حاول مرة أخرى');
+          }
+        },
+      ),
+    );
   }
 
   void openStore() {
@@ -581,6 +763,43 @@ class _FarmScreenState extends State<FarmScreen> {
     );
   }
 
+  Widget levelCard() {
+    final needed = requiredXp(level);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Text(
+              '⭐ المستوى $level',
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: (xp / needed).clamp(0.0, 1.0),
+              minHeight: 12,
+            ),
+            const SizedBox(height: 6),
+            Text('الخبرة: $xp / $needed'),
+            Text(
+              '🎁 هدية المستوى القادم: '
+              '${rewardCoins(level + 1)} عملة و'
+              '${rewardSeeds(level + 1)} بذرة قمح',
+            ),
+            Text(
+              '⏳ زيادة وقت الزراعة: '
+              '${(level - 1) * 10} دقيقة',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -646,6 +865,10 @@ class _FarmScreenState extends State<FarmScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 12),
+
+                    levelCard(),
+
                     const SizedBox(height: 20),
                     const Text(
                       '🏠 مباني المزرعة',
@@ -671,6 +894,7 @@ class _FarmScreenState extends State<FarmScreen> {
                         ],
                       ),
                     ),
+
                     const SizedBox(height: 20),
                     const Text(
                       '🌱 أرض الزراعة',
@@ -683,6 +907,7 @@ class _FarmScreenState extends State<FarmScreen> {
                       'اختر محصولاً ثم اضغط على أرض فارغة للزراعة.',
                     ),
                     const SizedBox(height: 10),
+
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,
@@ -691,58 +916,82 @@ class _FarmScreenState extends State<FarmScreen> {
                         final crop = planted?.crop;
                         final ready = planted?.ready ?? false;
 
-                        return InkWell(
-                          onTap: () => plant(index),
-                          child: Container(
-                            width: 95,
-                            height: 110,
-                            decoration: BoxDecoration(
-                              color: crop == null
-                                  ? const Color(0xFF9B673D)
-                                  : ready
-                                      ? const Color(0xFF347A45)
-                                      : const Color(0xFFB9E6A0),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 2,
-                              ),
+                        return Container(
+                          width: 110,
+                          height: 155,
+                          decoration: BoxDecoration(
+                            color: crop == null
+                                ? const Color(0xFF9B673D)
+                                : ready
+                                    ? const Color(0xFF347A45)
+                                    : const Color(0xFFB9E6A0),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Colors.white,
+                              width: 2,
                             ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  crop == null
-                                      ? '🟫'
-                                      : ready
-                                          ? crop.emoji
-                                          : '🌱',
-                                  style: const TextStyle(fontSize: 32),
-                                ),
-                                Text(
-                                  crop?.name ?? 'أرض فارغة',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                if (planted != null)
-                                  Text(
-                                    ready
-                                        ? 'جاهز للحصاد'
-                                        : formatTime(planted.remaining),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              InkWell(
+                                onTap: () => plant(index),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      crop == null
+                                          ? '🟫'
+                                          : ready
+                                              ? crop.emoji
+                                              : '🌱',
+                                      style: const TextStyle(fontSize: 32),
                                     ),
+                                    Text(
+                                      crop?.name ?? 'أرض فارغة',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    if (planted != null)
+                                      Text(
+                                        ready
+                                            ? 'جاهز للحصاد'
+                                            : formatTime(planted.remaining),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (planted != null && !ready)
+                                TextButton(
+                                  onPressed:
+                                      adLoadingPlots.contains(index)
+                                          ? null
+                                          : () => watchAdToReduceTime(index),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    foregroundColor: Colors.white,
                                   ),
-                              ],
-                            ),
+                                  child: Text(
+                                    adLoadingPlots.contains(index)
+                                        ? 'جاري التحميل'
+                                        : '📺 إعلان -5 دقائق',
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                ),
+                            ],
                           ),
                         );
                       }),
                     ),
+
                     const SizedBox(height: 20),
                     const Text(
                       '🌾 اختر البذور',
@@ -761,7 +1010,8 @@ class _FarmScreenState extends State<FarmScreen> {
                           ),
                           title: Text(crop.name),
                           subtitle: Text(
-                            'البذور: ${seeds[crop.name]} | مدة النمو: ${formatTime(crop.growSeconds)}',
+                            'البذور: ${seeds[crop.name]} | مدة النمو: '
+                            '${formatTime(crop.growSeconds + ((level - 1) * levelTimeBonus))}',
                           ),
                           selected: selectedCrop == crop,
                           trailing: selectedCrop == crop
@@ -777,6 +1027,7 @@ class _FarmScreenState extends State<FarmScreen> {
                         ),
                       ),
                     ),
+
                     const SizedBox(height: 20),
                     const Text(
                       '🧺 مخزون المحاصيل',
@@ -792,6 +1043,7 @@ class _FarmScreenState extends State<FarmScreen> {
                         trailing: Text('${inventory[crop.name]}'),
                       ),
                     ),
+
                     const SizedBox(height: 20),
                     FilledButton.icon(
                       onPressed: openStore,
