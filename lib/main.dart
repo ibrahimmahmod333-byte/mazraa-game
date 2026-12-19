@@ -16,7 +16,6 @@ class MazraaApp extends StatelessWidget {
           seedColor: const Color(0xFF347A45),
         ),
         useMaterial3: true,
-        fontFamily: 'Roboto',
       ),
       home: const WelcomeScreen(),
     );
@@ -32,12 +31,10 @@ class WelcomeScreen extends StatelessWidget {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         body: Container(
+          width: double.infinity,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [
-                Color(0xFF1F633A),
-                Color(0xFFB7D98B),
-              ],
+              colors: [Color(0xFF1F633A), Color(0xFFB7D98B)],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -58,15 +55,11 @@ class WelcomeScreen extends StatelessWidget {
                       ),
                     ),
                     const Text(
-                      'ازرع، احصد، وابنِ مزرعتك',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                      ),
+                      'ازرع واحصد وابنِ مزرعتك',
+                      style: TextStyle(color: Colors.white, fontSize: 16),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 30),
                     Card(
-                      elevation: 8,
                       child: Padding(
                         padding: const EdgeInsets.all(20),
                         child: Column(
@@ -90,13 +83,8 @@ class WelcomeScreen extends StatelessWidget {
                                   ),
                                 );
                               },
-                              icon: const Icon(
-                                Icons.g_mobiledata,
-                                size: 28,
-                              ),
-                              label: const Text(
-                                'المتابعة باستخدام Google',
-                              ),
+                              icon: const Icon(Icons.login),
+                              label: const Text('المتابعة باستخدام Google'),
                             ),
                             const SizedBox(height: 10),
                             OutlinedButton.icon(
@@ -104,36 +92,28 @@ class WelcomeScreen extends StatelessWidget {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) =>
-                                        const EmailLoginScreen(),
+                                    builder: (_) => const EmailLoginScreen(),
                                   ),
                                 );
                               },
-                              icon: const Icon(Icons.email_outlined),
-                              label: const Text(
-                                'البريد الإلكتروني وكلمة المرور',
-                              ),
+                              icon: const Icon(Icons.email),
+                              label: const Text('البريد الإلكتروني وكلمة المرور'),
                             ),
-                            const SizedBox(height: 10),
                             TextButton(
                               onPressed: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) =>
-                                        const RegisterScreen(),
+                                    builder: (_) => const RegisterScreen(),
                                   ),
                                 );
                               },
                               child: const Text('إنشاء حساب جديد'),
                             ),
                             const Text(
-                              'نسخة أولية: تسجيل الدخول الحقيقي وحفظ الحسابات سيُفعّلان بعد ربط خدمة آمنة.',
+                              'تسجيل تجريبي حالياً، وسيتم ربط الحسابات لاحقاً.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.black54,
-                              ),
+                              style: TextStyle(fontSize: 11),
                             ),
                           ],
                         ),
@@ -155,10 +135,7 @@ class EmailLoginScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AuthForm(
-      title: 'تسجيل الدخول',
-      isRegister: false,
-    );
+    return const AuthForm(title: 'تسجيل الدخول', isRegister: false);
   }
 }
 
@@ -167,10 +144,7 @@ class RegisterScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AuthForm(
-      title: 'إنشاء حساب',
-      isRegister: true,
-    );
+    return const AuthForm(title: 'إنشاء حساب', isRegister: true);
   }
 }
 
@@ -239,24 +213,14 @@ class _AuthFormState extends State<AuthForm> {
                   border: OutlineInputBorder(),
                 ),
                 items: const [
-                  'مصر',
-                  'السعودية',
-                  'الإمارات',
-                  'الكويت',
-                  'الأردن',
-                  'المغرب',
-                  'الجزائر',
-                  'تونس',
-                ].map((v) {
-                  return DropdownMenuItem(
-                    value: v,
-                    child: Text(v),
-                  );
-                }).toList(),
+                  'مصر', 'السعودية', 'الإمارات', 'الكويت',
+                  'الأردن', 'المغرب', 'الجزائر', 'تونس',
+                ].map((v) => DropdownMenuItem(
+                  value: v,
+                  child: Text(v),
+                )).toList(),
                 onChanged: (v) {
-                  setState(() {
-                    country = v ?? 'مصر';
-                  });
+                  setState(() => country = v ?? 'مصر');
                 },
               ),
               const SizedBox(height: 12),
@@ -268,14 +232,11 @@ class _AuthFormState extends State<AuthForm> {
                     lastDate: DateTime.now(),
                     initialDate: DateTime(2000),
                   );
-
                   if (picked != null) {
-                    setState(() {
-                      birthday = picked;
-                    });
+                    setState(() => birthday = picked);
                   }
                 },
-                icon: const Icon(Icons.cake_outlined),
+                icon: const Icon(Icons.cake),
                 label: Text(
                   birthday == null
                       ? 'تاريخ الميلاد'
@@ -306,8 +267,365 @@ class _AuthFormState extends State<AuthForm> {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const FarmScreen(),
+                  MaterialPageRoute(builder: (_) => const FarmScreen()),
+                );
+              },
+              child: Text(widget.isRegister ? 'إنشاء الحساب' : 'تسجيل الدخول'),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'دخول تجريبي فقط. الحسابات لا تُحفظ حالياً.',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class Crop {
+  final String name;
+  final String emoji;
+  final int buyPrice;
+  final int sellPrice;
+
+  const Crop(this.name, this.emoji, this.buyPrice)
+      : sellPrice = buyPrice + 5;
+}
+
+const List<Crop> allCrops = [
+  Crop('قمح', '🌾', 10),
+  Crop('طماطم', '🍅', 15),
+  Crop('ذرة', '🌽', 12),
+  Crop('جزر', '🥕', 8),
+  Crop('بطاطس', '🥔', 10),
+  Crop('فراولة', '🍓', 20),
+];
+
+class FarmScreen extends StatefulWidget {
+  const FarmScreen({super.key});
+
+  @override
+  State<FarmScreen> createState() => _FarmScreenState();
+}
+
+class _FarmScreenState extends State<FarmScreen> {
+  int coins = 100;
+
+  final List<Crop?> plots = List.filled(9, null);
+  final Map<String, int> seeds = {};
+  final Map<String, int> inventory = {};
+
+  Crop? selectedCrop;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final crop in allCrops) {
+      seeds[crop.name] = 0;
+      inventory[crop.name] = 0;
+    }
+  }
+
+  void message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
+    );
+  }
+
+  void buySeed(Crop crop) {
+    if (coins < crop.buyPrice) {
+      message('عملاتك غير كافية لشراء البذور');
+      return;
+    }
+
+    setState(() {
+      coins -= crop.buyPrice;
+      seeds[crop.name] = seeds[crop.name]! + 1;
+    });
+  }
+
+  void sellCrop(Crop crop) {
+    if (inventory[crop.name]! <= 0) {
+      message('لا يوجد ${crop.name} في المخزون');
+      return;
+    }
+
+    setState(() {
+      inventory[crop.name] = inventory[crop.name]! - 1;
+      coins += crop.sellPrice;
+    });
+
+    message('تم بيع ${crop.name} وربحت ${crop.sellPrice} عملة');
+  }
+
+  void plant(int index) {
+    if (plots[index] != null) {
+      harvest(index);
+      return;
+    }
+
+    if (selectedCrop == null) {
+      message('اختر محصولاً أولاً');
+      return;
+    }
+
+    if (seeds[selectedCrop!.name]! <= 0) {
+      message('اشترِ بذور ${selectedCrop!.name} من المتجر أولاً');
+      return;
+    }
+
+    setState(() {
+      seeds[selectedCrop!.name] = seeds[selectedCrop!.name]! - 1;
+      plots[index] = selectedCrop;
+    });
+
+    message('تمت زراعة ${selectedCrop!.name} 🌱');
+  }
+
+  void harvest(int index) {
+    final crop = plots[index];
+    if (crop == null) return;
+
+    setState(() {
+      plots[index] = null;
+      inventory[crop.name] = inventory[crop.name]! + 1;
+    });
+
+    message('تم حصاد ${crop.name} وإضافته للمخزون!');
+  }
+
+  void openStore() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('🏪 متجر المزرعة'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('رصيدك: 🪙 $coins'),
+                    const Divider(),
+                    const Text(
+                      '🌱 شراء البذور',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    ...allCrops.map((crop) {
+                      return Card(
+                        child: ListTile(
+                          leading: Text(
+                            crop.emoji,
+                            style: const TextStyle(fontSize: 28),
+                          ),
+                          title: Text(crop.name),
+                          subtitle: Text(
+                            'شراء البذرة: ${crop.buyPrice} عملة',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(
+                              Icons.add_shopping_cart,
+                              color: Colors.green,
+                            ),
+                            onPressed: () {
+                              buySeed(crop);
+                              Navigator.pop(dialogContext);
+                              openStore();
+                            },
+                          ),
+                        ),
+                      );
+                    }),
+                    const Divider(),
+                    const Text(
+                      '🧺 بيع المحاصيل',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    ...allCrops.map((crop) {
+                      return Card(
+                        child: ListTile(
+                          leading: Text(
+                            crop.emoji,
+                            style: const TextStyle(fontSize: 28),
+                          ),
+                          title: Text(crop.name),
+                          subtitle: Text(
+                            'البيع: ${crop.sellPrice} عملة | '
+                            'المخزون: ${inventory[crop.name]}',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(
+                              Icons.sell,
+                              color: Colors.orange,
+                            ),
+                            onPressed: () {
+                              sellCrop(crop);
+                              Navigator.pop(dialogContext);
+                              openStore();
+                            },
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('إغلاق'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget building(String emoji, String name) {
+    return Container(
+      width: 105,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF1D6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.brown.shade300),
+      ),
+      child: Column(
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 42)),
+          const SizedBox(height: 5),
+          Text(
+            name,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget animal(String emoji, String name) {
+    return Container(
+      width: 100,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F5DC),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.green.shade300),
+      ),
+      child: Column(
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 38)),
+          Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          const Text('بصحة جيدة', style: TextStyle(fontSize: 10)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF347A45),
+          foregroundColor: Colors.white,
+          title: const Text('🌾 مزرعتي'),
+          actions: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '🪙 $coins',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: openStore,
+              icon: const Icon(Icons.storefront),
+              tooltip: 'المتجر',
+            ),
+          ],
+        ),
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFDDF2C7), Color(0xFF9BCB78)],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF347A45),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Column(
+                    children: [
+                      Text('🏡 🌳 🌳 🐎',
+                          style: TextStyle(fontSize: 38)),
+                      SizedBox(height: 5),
+                      Text(
+                        'أهلاً بك في مزرعتك!',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'ازرع المحاصيل واهتم بالحيوانات',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  '🏠 مباني المزرعة',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      building('🏡', 'بيت المزرعة'),
+                      const SizedBox(width: 8),
+                      building('🏚️', 'المخزن'),
+                      const SizedBox(width: 8),
+                      building('🐄', 'الحظيرة'),
+                      const SizedBox(width: 8),
+                      building('🌬️', 'الطاحونة'),
+                      const SizedBox(width: 8),
+                      building('🏭', 'المصنع'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  '🌱 أرض الزراعة',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                ),
+                const Text('اختر محصولاً ثم اضغط على أرض فارغة للزراعة.'),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecora        builder: (_) => const FarmScreen(),
                   ),
                 );
               },
