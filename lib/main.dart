@@ -1,12 +1,16 @@
+
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await MobileAds.instance.initialize();
+
+  // تشغيل الإعلانات في الخلفية دون تعطيل فتح اللعبة
+  unawaited(MobileAds.instance.initialize());
+
   runApp(const MazraaApp());
 }
 
@@ -41,7 +45,10 @@ class WelcomeScreen extends StatelessWidget {
           width: double.infinity,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF1F633A), Color(0xFFB7D98B)],
+              colors: [
+                Color(0xFF1F633A),
+                Color(0xFFB7D98B),
+              ],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -52,7 +59,10 @@ class WelcomeScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text('🌾', style: TextStyle(fontSize: 85)),
+                  const Text(
+                    '🌾',
+                    style: TextStyle(fontSize: 85),
+                  ),
                   const Text(
                     'مزرعة',
                     style: TextStyle(
@@ -63,7 +73,10 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                   const Text(
                     'ازرع واحصد وابنِ مزرعتك',
-                    style: TextStyle(color: Colors.white, fontSize: 17),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                    ),
                   ),
                   const SizedBox(height: 35),
                   Card(
@@ -89,7 +102,9 @@ class WelcomeScreen extends StatelessWidget {
                               ),
                             ),
                             icon: const Icon(Icons.login),
-                            label: const Text('المتابعة باستخدام Google'),
+                            label: const Text(
+                              'المتابعة باستخدام Google',
+                            ),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => Navigator.push(
@@ -174,7 +189,9 @@ class _AuthScreenState extends State<AuthScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.register ? 'إنشاء حساب' : 'تسجيل الدخول'),
+          title: Text(
+            widget.register ? 'إنشاء حساب' : 'تسجيل الدخول',
+          ),
         ),
         body: ListView(
           padding: const EdgeInsets.all(20),
@@ -212,7 +229,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   builder: (_) => const FarmScreen(),
                 ),
               ),
-              child: Text(widget.register ? 'إنشاء الحساب' : 'دخول'),
+              child: Text(
+                widget.register ? 'إنشاء الحساب' : 'دخول',
+              ),
             ),
             const Text(
               'تسجيل تجريبي فقط. لم يتم ربط الحسابات بخدمة حقيقية.',
@@ -262,7 +281,9 @@ class PlantedCrop {
   );
 
   int get remaining {
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final now =
+        DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
     final elapsed = now - plantedAt;
 
     return (growSeconds - elapsed).clamp(0, growSeconds);
@@ -373,26 +394,33 @@ class _FarmScreenState extends State<FarmScreen> {
   }
 
   Future<void> saveGame() async {
-    final prefs = await SharedPreferences.getInstance();
+    try {
+      final prefs = await SharedPreferences.getInstance();
 
-    final data = {
-      'coins': coins,
-      'level': level,
-      'xp': xp,
-      'seeds': seeds,
-      'inventory': inventory,
-      'plots': plots.map((planted) {
-        if (planted == null) return null;
+      final data = {
+        'coins': coins,
+        'level': level,
+        'xp': xp,
+        'seeds': seeds,
+        'inventory': inventory,
+        'plots': plots.map((planted) {
+          if (planted == null) return null;
 
-        return {
-          'name': planted.crop.name,
-          'plantedAt': planted.plantedAt,
-          'growSeconds': planted.growSeconds,
-        };
-      }).toList(),
-    };
+          return {
+            'name': planted.crop.name,
+            'plantedAt': planted.plantedAt,
+            'growSeconds': planted.growSeconds,
+          };
+        }).toList(),
+      };
 
-    await prefs.setString('mazraa_save', jsonEncode(data));
+      await prefs.setString(
+        'mazraa_save',
+        jsonEncode(data),
+      );
+    } catch (e) {
+      debugPrint('خطأ حفظ اللعبة: $e');
+    }
   }
 
   Future<void> loadGame() async {
@@ -401,21 +429,25 @@ class _FarmScreenState extends State<FarmScreen> {
       final saved = prefs.getString('mazraa_save');
 
       if (saved != null) {
-        final data = jsonDecode(saved);
+        final data =
+            jsonDecode(saved) as Map<String, dynamic>;
 
-        coins = data['coins'] ?? 100;
-        level = data['level'] ?? 1;
-        xp = data['xp'] ?? 0;
+        coins = (data['coins'] as num?)?.toInt() ?? 100;
+        level = (data['level'] as num?)?.toInt() ?? 1;
+        xp = (data['xp'] as num?)?.toInt() ?? 0;
 
-        final savedSeeds = data['seeds'] ?? {};
-        final savedInventory = data['inventory'] ?? {};
+        final savedSeeds =
+            data['seeds'] as Map? ?? {};
+
+        final savedInventory =
+            data['inventory'] as Map? ?? {};
 
         for (final crop in allCrops) {
           seeds[crop.name] =
-              (savedSeeds[crop.name] ?? 0) as int;
+              (savedSeeds[crop.name] as num?)?.toInt() ?? 0;
 
           inventory[crop.name] =
-              (savedInventory[crop.name] ?? 0) as int;
+              (savedInventory[crop.name] as num?)?.toInt() ?? 0;
         }
 
         final savedPlots = data['plots'] as List? ?? [];
@@ -432,8 +464,9 @@ class _FarmScreenState extends State<FarmScreen> {
 
             plots[i] = PlantedCrop(
               crop,
-              item['plantedAt'] as int,
-              (item['growSeconds'] ?? crop.growSeconds) as int,
+              (item['plantedAt'] as num).toInt(),
+              ((item['growSeconds'] ?? crop.growSeconds) as num)
+                  .toInt(),
             );
           }
         }
@@ -448,6 +481,8 @@ class _FarmScreenState extends State<FarmScreen> {
   }
 
   void message(String text) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(text)),
     );
@@ -591,16 +626,13 @@ class _FarmScreenState extends State<FarmScreen> {
     });
 
     gainXp(xpPerHarvest);
-    message('تم حصاد ${planted.crop.name} 🎉');
+    unawaited(saveGame());
   }
 
   void watchAdToReduceTime(int index) {
     final planted = plots[index];
 
-    if (planted == null || planted.ready) {
-      return;
-    }
-
+    if (planted == null || planted.ready) return;
     if (adLoadingPlots.contains(index)) return;
 
     setState(() => adLoadingPlots.add(index));
@@ -621,14 +653,19 @@ class _FarmScreenState extends State<FarmScreen> {
               ad.dispose();
 
               if (mounted) {
-                setState(() => adLoadingPlots.remove(index));
+                setState(() {
+                  adLoadingPlots.remove(index);
+                });
               }
             },
             onAdFailedToShowFullScreenContent: (ad, error) {
               ad.dispose();
 
               if (mounted) {
-                setState(() => adLoadingPlots.remove(index));
+                setState(() {
+                  adLoadingPlots.remove(index);
+                });
+
                 message('تعذر عرض الإعلان');
               }
             },
@@ -657,7 +694,10 @@ class _FarmScreenState extends State<FarmScreen> {
         },
         onAdFailedToLoad: (error) {
           if (mounted) {
-            setState(() => adLoadingPlots.remove(index));
+            setState(() {
+              adLoadingPlots.remove(index);
+            });
+
             message('الإعلان غير متاح حاليًا، حاول مرة أخرى');
           }
         },
@@ -682,7 +722,9 @@ class _FarmScreenState extends State<FarmScreen> {
                     const Divider(),
                     const Text(
                       '🌱 شراء البذور',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     ...allCrops.map(
                       (crop) => ListTile(
@@ -706,7 +748,9 @@ class _FarmScreenState extends State<FarmScreen> {
                     const Divider(),
                     const Text(
                       '🧺 بيع المحاصيل',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     ...allCrops.map(
                       (crop) => ListTile(
@@ -752,11 +796,18 @@ class _FarmScreenState extends State<FarmScreen> {
         borderRadius: BorderRadius.circular(15),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 38)),
+          Text(
+            emoji,
+            style: const TextStyle(fontSize: 30),
+          ),
           Text(
             name,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.brown,
+            ),
           ),
         ],
       ),
@@ -765,37 +816,114 @@ class _FarmScreenState extends State<FarmScreen> {
 
   Widget levelCard() {
     final needed = requiredXp(level);
+    final progress = (xp / needed).clamp(0.0, 1.0);
 
     return Card(
+      color: const Color(0xFFE8F5E9),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '⭐ المستوى $level',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '⭐ المستوى $level',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text('الخبرة: $xp / $needed'),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: progress,
+              minHeight: 10,
+              borderRadius: BorderRadius.circular(10),
             ),
             const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: (xp / needed).clamp(0.0, 1.0),
-              minHeight: 12,
-            ),
-            const SizedBox(height: 6),
-            Text('الخبرة: $xp / $needed'),
             Text(
-              '🎁 هدية المستوى القادم: '
-              '${rewardCoins(level + 1)} عملة و'
-              '${rewardSeeds(level + 1)} بذرة قمح',
+              'الهدية القادمة: ${rewardCoins(level + 1)} عملة و${rewardSeeds(level + 1)} بذرة قمح',
             ),
             Text(
-              '⏳ زيادة وقت الزراعة: '
-              '${(level - 1) * 10} دقيقة',
+              'زيادة وقت الزراعة: ${(level - 1) * 10} دقيقة',
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget plotCard(int index) {
+    final planted = plots[index];
+    final crop = planted?.crop;
+    final ready = planted?.ready ?? false;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF69A64B),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFF397334),
+          width: 2,
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          InkWell(
+            onTap: () => plant(index),
+            child: Column(
+              children: [
+                Text(
+                  crop == null
+                      ? '🟫'
+                      : ready
+                          ? crop.emoji
+                          : '🌱',
+                  style: const TextStyle(fontSize: 32),
+                ),
+                Text(
+                  crop?.name ?? 'أرض فارغة',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (planted != null)
+                  Text(
+                    ready
+                        ? 'جاهز للحصاد'
+                        : formatTime(planted.remaining),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (planted != null && !ready)
+            TextButton(
+              onPressed: adLoadingPlots.contains(index)
+                  ? null
+                  : () => watchAdToReduceTime(index),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                foregroundColor: Colors.white,
+              ),
+              child: Text(
+                adLoadingPlots.contains(index)
+                    ? 'جاري التحميل'
+                    : '📺 إعلان -5 دقائق',
+                style: const TextStyle(fontSize: 10),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -806,252 +934,178 @@ class _FarmScreenState extends State<FarmScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
+          title: const Text(
+            '🌾 مزرعة',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           backgroundColor: const Color(0xFF347A45),
           foregroundColor: Colors.white,
-          title: const Text('🌾 مزرعتي'),
-          actions: [
-            Center(
-              child: Text(
-                '🪙 $coins',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            IconButton(
-              onPressed: openStore,
-              icon: const Icon(Icons.storefront),
-            ),
-          ],
         ),
         body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFFDDF2C7),
-                      Color(0xFF9BCB78),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: ListView(
-                  padding: const EdgeInsets.all(14),
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF347A45),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Column(
-                        children: [
-                          Text(
-                            '🏡 🌳 🌳 🐎',
-                            style: TextStyle(fontSize: 40),
-                          ),
-                          Text(
-                            'أهلاً بك في مزرعتك!',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            'ازرع المحاصيل واهتم بمزرعتك',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    levelCard(),
-
-                    const SizedBox(height: 20),
-                    const Text(
-                      '🏠 مباني المزرعة',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+            ? const Center(
+                child: CircularProgressIndicator(),
+              )
+            : ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  Card(
+                    color: const Color(0xFFFFF3CD),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
                       child: Row(
+                        mainAxisAlignment:
+                            MainAxisAlignment.spaceAround,
                         children: [
-                          building('🏡', 'البيت'),
-                          const SizedBox(width: 8),
-                          building('🏚️', 'المخزن'),
-                          const SizedBox(width: 8),
-                          building('🐄', 'الحظيرة'),
-                          const SizedBox(width: 8),
-                          building('🌬️', 'الطاحونة'),
-                          const SizedBox(width: 8),
-                          building('🏭', 'المصنع'),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-                    const Text(
-                      '🌱 أرض الزراعة',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Text(
-                      'اختر محصولاً ثم اضغط على أرض فارغة للزراعة.',
-                    ),
-                    const SizedBox(height: 10),
-
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: List.generate(plots.length, (index) {
-                        final planted = plots[index];
-                        final crop = planted?.crop;
-                        final ready = planted?.ready ?? false;
-
-                        return Container(
-                          width: 110,
-                          height: 155,
-                          decoration: BoxDecoration(
-                            color: crop == null
-                                ? const Color(0xFF9B673D)
-                                : ready
-                                    ? const Color(0xFF347A45)
-                                    : const Color(0xFFB9E6A0),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Colors.white,
-                              width: 2,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          Column(
                             children: [
-                              InkWell(
-                                onTap: () => plant(index),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      crop == null
-                                          ? '🟫'
-                                          : ready
-                                              ? crop.emoji
-                                              : '🌱',
-                                      style: const TextStyle(fontSize: 32),
-                                    ),
-                                    Text(
-                                      crop?.name ?? 'أرض فارغة',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    if (planted != null)
-                                      Text(
-                                        ready
-                                            ? 'جاهز للحصاد'
-                                            : formatTime(planted.remaining),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                  ],
+                              const Text('🪙'),
+                              const Text('العملات'),
+                              Text(
+                                '$coins',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18,
                                 ),
                               ),
-                              if (planted != null && !ready)
-                                TextButton(
-                                  onPressed:
-                                      adLoadingPlots.contains(index)
-                                          ? null
-                                          : () => watchAdToReduceTime(index),
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  child: Text(
-                                    adLoadingPlots.contains(index)
-                                        ? 'جاري التحميل'
-                                        : '📺 إعلان -5 دقائق',
-                                    style: const TextStyle(fontSize: 10),
-                                  ),
-                                ),
                             ],
                           ),
-                        );
-                      }),
-                    ),
-
-                    const SizedBox(height: 20),
-                    const Text(
-                      '🌾 اختر البذور',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
+                          Column(
+                            children: [
+                              const Text('🌱'),
+                              const Text('المستوى'),
+                              Text(
+                                '$level',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    ...allCrops.map(
-                      (crop) => Card(
-                        child: ListTile(
-                          leading: Text(
-                            crop.emoji,
-                            style: const TextStyle(fontSize: 30),
-                          ),
-                          title: Text(crop.name),
-                          subtitle: Text(
-                            'البذور: ${seeds[crop.name]} | مدة النمو: '
-                            '${formatTime(crop.growSeconds + ((level - 1) * levelTimeBonus))}',
-                          ),
-                          selected: selectedCrop == crop,
-                          trailing: selectedCrop == crop
-                              ? const Icon(
-                                  Icons.check_circle,
-                                  color: Colors.green,
-                                )
-                              : const Icon(Icons.touch_app),
-                          onTap: () {
-                            setState(() => selectedCrop = crop);
-                            message('تم اختيار ${crop.name}');
-                          },
+                  ),
+
+                  levelCard(),
+
+                  const SizedBox(height: 12),
+
+                  const Text(
+                    '🏡 مزرعتي',
+                    style: TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      building('🏡', 'البيت'),
+                      building('🌳', 'الأشجار'),
+                      building('🚜', 'المزرعة'),
+                    ],
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  const Text(
+                    '🌱 أرض الزراعة',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics:
+                        const NeverScrollableScrollPhysics(),
+                    itemCount: plots.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 9,
+                      mainAxisSpacing: 9,
+                      childAspectRatio: 0.85,
+                    ),
+                    itemBuilder: (context, index) {
+                      return plotCard(index);
+                    },
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  const Text(
+                    '🌾 اختر البذور',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  ...allCrops.map(
+                    (crop) => Card(
+                      child: ListTile(
+                        leading: Text(
+                          crop.emoji,
+                          style: const TextStyle(fontSize: 30),
                         ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-                    const Text(
-                      '🧺 مخزون المحاصيل',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    ...allCrops.map(
-                      (crop) => ListTile(
-                        leading: Text(crop.emoji),
                         title: Text(crop.name),
-                        trailing: Text('${inventory[crop.name]}'),
+                        subtitle: Text(
+                          'البذور: ${seeds[crop.name]} | مدة النمو: '
+                          '${formatTime(crop.growSeconds + ((level - 1) * levelTimeBonus))}',
+                        ),
+                        selected: selectedCrop == crop,
+                        trailing: selectedCrop == crop
+                            ? const Icon(
+                                Icons.check_circle,
+                                color: Colors.green,
+                              )
+                            : const Icon(Icons.touch_app),
+                        onTap: () {
+                          setState(() => selectedCrop = crop);
+                          message('تم اختيار ${crop.name}');
+                        },
                       ),
                     ),
+                  ),
 
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: openStore,
-                      icon: const Icon(Icons.store),
-                      label: const Text('افتح متجر المزرعة'),
+                  const SizedBox(height: 20),
+
+                  const Text(
+                    '🧺 مخزون المحاصيل',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
                     ),
-                  ],
-                ),
+                  ),
+
+                  ...allCrops.map(
+                    (crop) => ListTile(
+                      leading: Text(crop.emoji),
+                      title: Text(crop.name),
+                      trailing: Text('${inventory[crop.name]}'),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  FilledButton.icon(
+                    onPressed: openStore,
+                    icon: const Icon(Icons.store),
+                    label: const Text('افتح متجر المزرعة'),
+                  ),
+
+                  const SizedBox(height: 20),
+                ],
               ),
       ),
     );
