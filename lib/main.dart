@@ -1,8 +1,8 @@
+
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -285,7 +285,6 @@ class _FarmScreenState extends State<FarmScreen> {
 
   final Map<String, int> seeds = {};
   final Map<String, int> inventory = {};
-  final Set<int> adLoadingPlots = {};
 
   Crop? selectedCrop;
   Timer? gameTimer;
@@ -421,7 +420,6 @@ class _FarmScreenState extends State<FarmScreen> {
 
         final savedPlots = data['plots'] as List? ?? [];
 
-        // استرجاع عدد الأراضي المحفوظة حتى لو زاد عن 9
         while (plots.length < savedPlots.length) {
           plots.add(null);
         }
@@ -524,7 +522,6 @@ class _FarmScreenState extends State<FarmScreen> {
     message('اشتريت بذور ${crop.name}');
   }
 
-  // شراء أرض جديدة مقابل 500 عملة
   void buyLand() {
     const int landPrice = 500;
 
@@ -616,81 +613,6 @@ class _FarmScreenState extends State<FarmScreen> {
     unawaited(saveGame());
   }
 
-  void watchAdToReduceTime(int index) {
-    final planted = plots[index];
-
-    if (planted == null || planted.ready) return;
-    if (adLoadingPlots.contains(index)) return;
-
-    setState(() => adLoadingPlots.add(index));
-
-    RewardedAd.load(
-      adUnitId: 'ca-app-pub-3940256099942544/5224354917',
-      request: const AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) {
-          if (!mounted) {
-            ad.dispose();
-            return;
-          }
-
-          ad.fullScreenContentCallback = FullScreenContentCallback(
-            onAdDismissedFullScreenContent: (ad) {
-              ad.dispose();
-
-              if (mounted) {
-                setState(() {
-                  adLoadingPlots.remove(index);
-                });
-              }
-            },
-            onAdFailedToShowFullScreenContent: (ad, error) {
-              ad.dispose();
-
-              if (mounted) {
-                setState(() {
-                  adLoadingPlots.remove(index);
-                });
-
-                message('تعذر عرض الإعلان');
-              }
-            },
-          );
-
-          ad.show(
-            onUserEarnedReward: (ad, reward) {
-              if (!mounted) return;
-
-              final current = plots[index];
-
-              if (current == null || current.ready) return;
-
-              setState(() {
-                plots[index] = PlantedCrop(
-                  current.crop,
-                  current.plantedAt - (5 * 60),
-                  current.growSeconds,
-                );
-              });
-
-              unawaited(saveGame());
-              message('🎁 تم تقليل وقت الزراعة 5 دقائق!');
-            },
-          );
-        },
-        onAdFailedToLoad: (error) {
-          if (mounted) {
-            setState(() {
-              adLoadingPlots.remove(index);
-            });
-
-            message('الإعلان غير متاح حاليًا، حاول مرة أخرى');
-          }
-        },
-      ),
-    );
-  }
-
   void openStore() {
     showDialog(
       context: context,
@@ -706,10 +628,12 @@ class _FarmScreenState extends State<FarmScreen> {
                   children: [
                     Text('رصيدك: 🪙 $coins'),
                     const Divider(),
+
                     const Text(
                       '🌱 شراء البذور',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
+
                     ...allCrops.map(
                       (crop) => ListTile(
                         leading: Text(
@@ -729,11 +653,14 @@ class _FarmScreenState extends State<FarmScreen> {
                         ),
                       ),
                     ),
+
                     const Divider(),
+
                     const Text(
                       '🧺 بيع المحاصيل',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
+
                     ...allCrops.map(
                       (crop) => ListTile(
                         leading: Text(crop.emoji),
@@ -754,8 +681,8 @@ class _FarmScreenState extends State<FarmScreen> {
                       ),
                     ),
 
-                    // قسم شراء الأراضي
                     const Divider(),
+
                     const Text(
                       '🏡 شراء أرض جديدة',
                       style: TextStyle(
@@ -763,6 +690,7 @@ class _FarmScreenState extends State<FarmScreen> {
                         fontSize: 18,
                       ),
                     ),
+
                     ListTile(
                       leading: const Text(
                         '🌱',
@@ -873,59 +801,41 @@ class _FarmScreenState extends State<FarmScreen> {
           width: 2,
         ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          InkWell(
-            onTap: () => plant(index),
-            child: Column(
-              children: [
-                Text(
-                  crop == null
-                      ? '🟫'
-                      : ready
-                          ? crop.emoji
-                          : '🌱',
-                  style: const TextStyle(fontSize: 32),
+      child: Center(
+        child: InkWell(
+          onTap: () => plant(index),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                crop == null
+                    ? '🟫'
+                    : ready
+                        ? crop.emoji
+                        : '🌱',
+                style: const TextStyle(fontSize: 32),
+              ),
+              Text(
+                crop?.name ?? 'أرض فارغة',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
                 ),
+              ),
+              if (planted != null)
                 Text(
-                  crop?.name ?? 'أرض فارغة',
+                  ready
+                      ? 'جاهز للحصاد'
+                      : formatTime(planted.remaining),
                   style: const TextStyle(
                     color: Colors.white,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                if (planted != null)
-                  Text(
-                    ready
-                        ? 'جاهز للحصاد'
-                        : formatTime(planted.remaining),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
-          if (planted != null && !ready)
-            TextButton(
-              onPressed: adLoadingPlots.contains(index)
-                  ? null
-                  : () => watchAdToReduceTime(index),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                foregroundColor: Colors.white,
-              ),
-              child: Text(
-                adLoadingPlots.contains(index)
-                    ? 'جاري التحميل'
-                    : '📺 إعلان -5 دقائق',
-                style: const TextStyle(fontSize: 10),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -998,6 +908,7 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 10),
+
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
@@ -1008,6 +919,7 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 18),
+
                   const Text(
                     '🌱 أرض الزراعة',
                     style: TextStyle(
@@ -1017,6 +929,7 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 10),
+
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -1034,6 +947,7 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 20),
+
                   const Text(
                     '🌾 اختر البذور',
                     style: TextStyle(
@@ -1043,6 +957,7 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 10),
+
                   ...allCrops.map(
                     (crop) => Card(
                       child: ListTile(
@@ -1071,6 +986,7 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 20),
+
                   const Text(
                     '🧺 مخزون المحاصيل',
                     style: TextStyle(
@@ -1088,6 +1004,7 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 20),
+
                   FilledButton.icon(
                     onPressed: openStore,
                     icon: const Icon(Icons.store),
