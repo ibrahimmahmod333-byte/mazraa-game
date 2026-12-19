@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -7,12 +6,6 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MazraaApp());
-}
-
-  // تشغيل الإعلانات في الخلفية دون تعطيل فتح اللعبة
-  unawaited(MobileAds.instance.initialize());
-
   runApp(const MazraaApp());
 }
 
@@ -61,10 +54,7 @@ class WelcomeScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text(
-                    '🌾',
-                    style: TextStyle(fontSize: 85),
-                  ),
+                  const Text('🌾', style: TextStyle(fontSize: 85)),
                   const Text(
                     'مزرعة',
                     style: TextStyle(
@@ -75,10 +65,7 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                   const Text(
                     'ازرع واحصد وابنِ مزرعتك',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                    ),
+                    style: TextStyle(color: Colors.white, fontSize: 17),
                   ),
                   const SizedBox(height: 35),
                   Card(
@@ -104,9 +91,7 @@ class WelcomeScreen extends StatelessWidget {
                               ),
                             ),
                             icon: const Icon(Icons.login),
-                            label: const Text(
-                              'المتابعة باستخدام Google',
-                            ),
+                            label: const Text('المتابعة باستخدام Google'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => Navigator.push(
@@ -191,9 +176,7 @@ class _AuthScreenState extends State<AuthScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            widget.register ? 'إنشاء حساب' : 'تسجيل الدخول',
-          ),
+          title: Text(widget.register ? 'إنشاء حساب' : 'تسجيل الدخول'),
         ),
         body: ListView(
           padding: const EdgeInsets.all(20),
@@ -231,9 +214,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   builder: (_) => const FarmScreen(),
                 ),
               ),
-              child: Text(
-                widget.register ? 'إنشاء الحساب' : 'دخول',
-              ),
+              child: Text(widget.register ? 'إنشاء الحساب' : 'دخول'),
             ),
             const Text(
               'تسجيل تجريبي فقط. لم يتم ربط الحسابات بخدمة حقيقية.',
@@ -276,18 +257,11 @@ class PlantedCrop {
   final int plantedAt;
   final int growSeconds;
 
-  PlantedCrop(
-    this.crop,
-    this.plantedAt,
-    this.growSeconds,
-  );
+  PlantedCrop(this.crop, this.plantedAt, this.growSeconds);
 
   int get remaining {
-    final now =
-        DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final elapsed = now - plantedAt;
-
     return (growSeconds - elapsed).clamp(0, growSeconds);
   }
 
@@ -306,14 +280,14 @@ class _FarmScreenState extends State<FarmScreen> {
   int level = 1;
   int xp = 0;
 
-  final List<PlantedCrop?> plots = List.filled(9, null);
+  final List<PlantedCrop?> plots =
+      List<PlantedCrop?>.filled(9, null, growable: true);
+
   final Map<String, int> seeds = {};
   final Map<String, int> inventory = {};
-
   final Set<int> adLoadingPlots = {};
 
   Crop? selectedCrop;
-
   Timer? gameTimer;
   bool loading = true;
 
@@ -416,10 +390,7 @@ class _FarmScreenState extends State<FarmScreen> {
         }).toList(),
       };
 
-      await prefs.setString(
-        'mazraa_save',
-        jsonEncode(data),
-      );
+      await prefs.setString('mazraa_save', jsonEncode(data));
     } catch (e) {
       debugPrint('خطأ حفظ اللعبة: $e');
     }
@@ -431,18 +402,14 @@ class _FarmScreenState extends State<FarmScreen> {
       final saved = prefs.getString('mazraa_save');
 
       if (saved != null) {
-        final data =
-            jsonDecode(saved) as Map<String, dynamic>;
+        final data = jsonDecode(saved) as Map<String, dynamic>;
 
         coins = (data['coins'] as num?)?.toInt() ?? 100;
         level = (data['level'] as num?)?.toInt() ?? 1;
         xp = (data['xp'] as num?)?.toInt() ?? 0;
 
-        final savedSeeds =
-            data['seeds'] as Map? ?? {};
-
-        final savedInventory =
-            data['inventory'] as Map? ?? {};
+        final savedSeeds = data['seeds'] as Map? ?? {};
+        final savedInventory = data['inventory'] as Map? ?? {};
 
         for (final crop in allCrops) {
           seeds[crop.name] =
@@ -454,9 +421,12 @@ class _FarmScreenState extends State<FarmScreen> {
 
         final savedPlots = data['plots'] as List? ?? [];
 
-        for (int i = 0;
-            i < plots.length && i < savedPlots.length;
-            i++) {
+        // استرجاع عدد الأراضي المحفوظة حتى لو زاد عن 9
+        while (plots.length < savedPlots.length) {
+          plots.add(null);
+        }
+
+        for (int i = 0; i < savedPlots.length; i++) {
           final item = savedPlots[i];
 
           if (item != null) {
@@ -467,8 +437,7 @@ class _FarmScreenState extends State<FarmScreen> {
             plots[i] = PlantedCrop(
               crop,
               (item['plantedAt'] as num).toInt(),
-              ((item['growSeconds'] ?? crop.growSeconds) as num)
-                  .toInt(),
+              ((item['growSeconds'] ?? crop.growSeconds) as num).toInt(),
             );
           }
         }
@@ -555,6 +524,24 @@ class _FarmScreenState extends State<FarmScreen> {
     message('اشتريت بذور ${crop.name}');
   }
 
+  // شراء أرض جديدة مقابل 500 عملة
+  void buyLand() {
+    const int landPrice = 500;
+
+    if (coins < landPrice) {
+      message('عملاتك غير كافية لشراء أرض جديدة');
+      return;
+    }
+
+    setState(() {
+      coins -= landPrice;
+      plots.add(null);
+    });
+
+    unawaited(saveGame());
+    message('🎉 مبروك! اشتريت أرض جديدة');
+  }
+
   void sellCrop(Crop crop) {
     if (inventory[crop.name]! <= 0) {
       message('لا يوجد محصول للبيع');
@@ -615,9 +602,7 @@ class _FarmScreenState extends State<FarmScreen> {
     if (planted == null) return;
 
     if (!planted.ready) {
-      message(
-        'المحصول يحتاج ${formatTime(planted.remaining)} للنضج',
-      );
+      message('المحصول يحتاج ${formatTime(planted.remaining)} للنضج');
       return;
     }
 
@@ -649,8 +634,7 @@ class _FarmScreenState extends State<FarmScreen> {
             return;
           }
 
-          ad.fullScreenContentCallback =
-              FullScreenContentCallback(
+          ad.fullScreenContentCallback = FullScreenContentCallback(
             onAdDismissedFullScreenContent: (ad) {
               ad.dispose();
 
@@ -724,9 +708,7 @@ class _FarmScreenState extends State<FarmScreen> {
                     const Divider(),
                     const Text(
                       '🌱 شراء البذور',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     ...allCrops.map(
                       (crop) => ListTile(
@@ -750,9 +732,7 @@ class _FarmScreenState extends State<FarmScreen> {
                     const Divider(),
                     const Text(
                       '🧺 بيع المحاصيل',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     ...allCrops.map(
                       (crop) => ListTile(
@@ -771,6 +751,31 @@ class _FarmScreenState extends State<FarmScreen> {
                             refresh(() {});
                           },
                         ),
+                      ),
+                    ),
+
+                    // قسم شراء الأراضي
+                    const Divider(),
+                    const Text(
+                      '🏡 شراء أرض جديدة',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Text(
+                        '🌱',
+                        style: TextStyle(fontSize: 28),
+                      ),
+                      title: const Text('قطعة أرض جديدة'),
+                      subtitle: const Text('السعر: 500 عملة'),
+                      trailing: FilledButton(
+                        onPressed: () {
+                          buyLand();
+                          refresh(() {});
+                        },
+                        child: const Text('شراء'),
                       ),
                     ),
                   ],
@@ -800,10 +805,7 @@ class _FarmScreenState extends State<FarmScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            emoji,
-            style: const TextStyle(fontSize: 30),
-          ),
+          Text(emoji, style: const TextStyle(fontSize: 30)),
           Text(
             name,
             style: const TextStyle(
@@ -850,9 +852,7 @@ class _FarmScreenState extends State<FarmScreen> {
             Text(
               'الهدية القادمة: ${rewardCoins(level + 1)} عملة و${rewardSeeds(level + 1)} بذرة قمح',
             ),
-            Text(
-              'زيادة وقت الزراعة: ${(level - 1) * 10} دقيقة',
-            ),
+            Text('زيادة وقت الزراعة: ${(level - 1) * 10} دقيقة'),
           ],
         ),
       ),
@@ -944,9 +944,7 @@ class _FarmScreenState extends State<FarmScreen> {
           foregroundColor: Colors.white,
         ),
         body: loading
-            ? const Center(
-                child: CircularProgressIndicator(),
-              )
+            ? const Center(child: CircularProgressIndicator())
             : ListView(
                 padding: const EdgeInsets.all(12),
                 children: [
@@ -955,8 +953,7 @@ class _FarmScreenState extends State<FarmScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Row(
-                        mainAxisAlignment:
-                            MainAxisAlignment.spaceAround,
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           Column(
                             children: [
@@ -990,7 +987,6 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   levelCard(),
-
                   const SizedBox(height: 12),
 
                   const Text(
@@ -1002,7 +998,6 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 10),
-
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
@@ -1013,7 +1008,6 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 18),
-
                   const Text(
                     '🌱 أرض الزراعة',
                     style: TextStyle(
@@ -1023,11 +1017,9 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 10),
-
                   GridView.builder(
                     shrinkWrap: true,
-                    physics:
-                        const NeverScrollableScrollPhysics(),
+                    physics: const NeverScrollableScrollPhysics(),
                     itemCount: plots.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1042,7 +1034,6 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 20),
-
                   const Text(
                     '🌾 اختر البذور',
                     style: TextStyle(
@@ -1052,7 +1043,6 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 10),
-
                   ...allCrops.map(
                     (crop) => Card(
                       child: ListTile(
@@ -1081,7 +1071,6 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 20),
-
                   const Text(
                     '🧺 مخزون المحاصيل',
                     style: TextStyle(
@@ -1099,7 +1088,6 @@ class _FarmScreenState extends State<FarmScreen> {
                   ),
 
                   const SizedBox(height: 20),
-
                   FilledButton.icon(
                     onPressed: openStore,
                     icon: const Icon(Icons.store),
