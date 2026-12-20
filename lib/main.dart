@@ -812,7 +812,7 @@ class _FarmScreenState extends State<FarmScreen> {
 
     if (lastFed > 0) {
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final elapsed = now - lastFed;
+         final elapsed = now - lastFed;
 
       if (elapsed < animal.productionSeconds) {
         message('الحيوان يتغذى بالفعل، انتظر حتى يجهز الإنتاج');
@@ -1415,6 +1415,49 @@ class _FarmScreenState extends State<FarmScreen> {
     );
   }
 
+
+  // خريطة المزرعة: تعرض كل قطع الأرض، بما فيها الأراضي التي يتم شراؤها لاحقاً.
+  Widget farmMap() {
+    return Card(
+      color: const Color(0xFFE8F5E9),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '🌳 أرض المزرعة',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: plots.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 0.88,
+              ),
+              itemBuilder: (context, index) => plotCard(index),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'عدد قطع الأرض: ${plots.length}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
 @override
 Widget build(BuildContext context) {
   return Directionality(
@@ -1590,4 +1633,6 @@ Widget build(BuildContext context) {
             ),
     ),
   );
+}
+
 }
