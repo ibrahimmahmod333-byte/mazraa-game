@@ -225,7 +225,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
 // المحاصيل
 
-class Crop {
+class Crop {  
   final String name;
   final String emoji;
   final int buyPrice;
@@ -401,7 +401,9 @@ class _FarmScreenState extends State<FarmScreen> {
   bool loading = true;
 
   static const int xpPerHarvest = 20;
-  static const int levelTimeBonus = 10 * 60;
+  static const int plantingMinutesPerLevel = 10;
+
+  int get cropGrowSecondsForLevel => level * plantingMinutesPerLevel * 60;
 
   int get totalAnimals =>
       animalCounts.values.fold(0, (sum, count) => sum + count);
@@ -713,7 +715,7 @@ class _FarmScreenState extends State<FarmScreen> {
       return;
     }
 
-    final extraTime = (level - 1) * levelTimeBonus;
+    final growSeconds = cropGrowSecondsForLevel;
 
     setState(() {
       seeds[crop.name] = seeds[crop.name]! - 1;
@@ -721,14 +723,14 @@ class _FarmScreenState extends State<FarmScreen> {
       plots[index] = PlantedCrop(
         crop,
         DateTime.now().millisecondsSinceEpoch ~/ 1000,
-        crop.growSeconds + extraTime,
+        growSeconds,
       );
     });
 
     unawaited(saveGame());
 
     message(
-      'تمت زراعة ${crop.name} 🌱 مدة النمو ${formatTime(crop.growSeconds + extraTime)}',
+      'تمت زراعة ${crop.name} 🌱 مدة النمو ${formatTime(growSeconds)}',
     );
   }
 
@@ -741,8 +743,7 @@ class _FarmScreenState extends State<FarmScreen> {
       message('المحصول يحتاج ${formatTime(planted.remaining)} للنضج');
       return;
     }
-
-    setState(() {
+ setState(() {
       plots[index] = null;
       inventory[planted.crop.name] =
           inventory[planted.crop.name]! + 1;
@@ -1235,7 +1236,7 @@ class _FarmScreenState extends State<FarmScreen> {
             Text(
               'الهدية القادمة: ${rewardCoins(level + 1)} عملة و${rewardSeeds(level + 1)} بذرة قمح',
             ),
-            Text('زيادة وقت الزراعة: ${(level - 1) * 10} دقيقة'),
+            Text('مدة نمو المحاصيل: ${level * plantingMinutesPerLevel} دقيقة'),
           ],
         ),
       ),
@@ -1415,7 +1416,6 @@ class _FarmScreenState extends State<FarmScreen> {
     );
   }
 
-
   // خريطة المزرعة: تعرض كل قطع الأرض، بما فيها الأراضي التي يتم شراؤها لاحقاً.
   Widget farmMap() {
     return Card(
@@ -1557,7 +1557,7 @@ Widget build(BuildContext context) {
                       title: Text(crop.name),
                       subtitle: Text(
                         'البذور: ${seeds[crop.name]} | مدة النمو: '
-                        '${formatTime(crop.growSeconds + ((level - 1) * levelTimeBonus))}',
+                        '${formatTime(cropGrowSecondsForLevel)}',
                       ),
                       selected: selectedCrop == crop,
                       trailing: selectedCrop == crop
