@@ -297,7 +297,7 @@ const List<Animal> allAnimals = [
     id: 'cow',
     name: 'بقرة',
     emoji: '🐄',
-    buyPrice: 300,
+    buyPrice: 1500,
     feedPrice: 10,
     product: 'لبن',
     productEmoji: '🥛',
@@ -308,7 +308,7 @@ const List<Animal> allAnimals = [
     id: 'buffalo',
     name: 'جاموسة',
     emoji: '🐃',
-    buyPrice: 400,
+    buyPrice: 2000,
     feedPrice: 12,
     product: 'لبن جاموسي',
     productEmoji: '🥛',
@@ -319,7 +319,7 @@ const List<Animal> allAnimals = [
     id: 'sheep',
     name: 'خروف',
     emoji: '🐑',
-    buyPrice: 200,
+    buyPrice: 1000,
     feedPrice: 8,
     product: 'صوف',
     productEmoji: '🧶',
@@ -330,7 +330,7 @@ const List<Animal> allAnimals = [
     id: 'goat',
     name: 'ماعز',
     emoji: '🐐',
-    buyPrice: 180,
+    buyPrice: 1200,
     feedPrice: 7,
     product: 'لبن ماعز',
     productEmoji: '🥛',
@@ -341,7 +341,7 @@ const List<Animal> allAnimals = [
     id: 'chicken',
     name: 'دجاجة',
     emoji: '🐔',
-    buyPrice: 80,
+    buyPrice: 500,
     feedPrice: 3,
     product: 'بيض',
     productEmoji: '🥚',
@@ -352,7 +352,7 @@ const List<Animal> allAnimals = [
     id: 'duck',
     name: 'بطة',
     emoji: '🦆',
-    buyPrice: 100,
+    buyPrice: 700,
     feedPrice: 4,
     product: 'بيض بط',
     productEmoji: '🥚',
@@ -363,7 +363,7 @@ const List<Animal> allAnimals = [
     id: 'bee',
     name: 'خلية نحل',
     emoji: '🐝',
-    buyPrice: 250,
+    buyPrice: 1800,
     feedPrice: 5,
     product: 'عسل',
     productEmoji: '🍯',
@@ -391,6 +391,9 @@ class _FarmScreenState extends State<FarmScreen> {
   final Map<String, int> inventory = {};
 
   final Map<String, int> animalCounts = {};
+  final Map<String, int> maleAnimalCounts = {};
+  final Map<String, int> femaleAnimalCounts = {};
+  final Map<String, int> bredAnimalPairs = {};
   final Map<String, int> animalProducts = {};
   final Map<String, int> animalLastFed = {};
 
@@ -467,6 +470,9 @@ class _FarmScreenState extends State<FarmScreen> {
 
     for (final animal in allAnimals) {
       animalCounts[animal.id] = 0;
+      maleAnimalCounts[animal.id] = 0;
+      femaleAnimalCounts[animal.id] = 0;
+      bredAnimalPairs[animal.id] = 0;
       animalProducts[animal.id] = 0;
       animalLastFed[animal.id] = 0;
     }
@@ -509,6 +515,9 @@ class _FarmScreenState extends State<FarmScreen> {
           };
         }).toList(),
         'animalCounts': animalCounts,
+        'maleAnimalCounts': maleAnimalCounts,
+        'femaleAnimalCounts': femaleAnimalCounts,
+        'bredAnimalPairs': bredAnimalPairs,
         'animalProducts': animalProducts,
         'animalLastFed': animalLastFed,
         'barnCapacity': barnCapacity,
@@ -567,12 +576,28 @@ class _FarmScreenState extends State<FarmScreen> {
         }
 
         final savedAnimals = data['animalCounts'] as Map? ?? {};
+        final savedMales = data['maleAnimalCounts'] as Map?;
+        final savedFemales = data['femaleAnimalCounts'] as Map?;
+        final savedPairs = data['bredAnimalPairs'] as Map? ?? {};
         final savedProducts = data['animalProducts'] as Map? ?? {};
         final savedLastFed = data['animalLastFed'] as Map? ?? {};
 
         for (final animal in allAnimals) {
-          animalCounts[animal.id] =
-              (savedAnimals[animal.id] as num?)?.toInt() ?? 0;
+          final oldCount = (savedAnimals[animal.id] as num?)?.toInt() ?? 0;
+          animalCounts[animal.id] = oldCount;
+
+          if (savedMales != null && savedFemales != null) {
+            maleAnimalCounts[animal.id] =
+                (savedMales[animal.id] as num?)?.toInt() ?? 0;
+            femaleAnimalCounts[animal.id] =
+                (savedFemales[animal.id] as num?)?.toInt() ?? 0;
+          } else {
+            // تقسيم الحيوانات القديمة بين ذكور وإناث عند أول تحديث.
+            maleAnimalCounts[animal.id] = oldCount ~/ 2;
+            femaleAnimalCounts[animal.id] = oldCount - (oldCount ~/ 2);
+          }
+          bredAnimalPairs[animal.id] =
+              (savedPairs[animal.id] as num?)?.toInt() ?? 0;
 
           animalProducts[animal.id] =
               (savedProducts[animal.id] as num?)?.toInt() ?? 0;
@@ -587,6 +612,7 @@ class _FarmScreenState extends State<FarmScreen> {
 
     if (mounted) {
       setState(() => loading = false);
+      unawaited(saveGame());
     }
   }
 
@@ -753,26 +779,55 @@ class _FarmScreenState extends State<FarmScreen> {
     unawaited(saveGame());
   }
 
-  // شراء حيوان
-
-  void buyAnimal(Animal animal) {
+  // اختيار جنس الحيوان ثم شراؤه
+  void chooseAnimalGender(Animal animal) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('شراء ${animal.name}'),
+        content: const Text('اختر جنس الحيوان:'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              buyAnimal(animal, 'male');
+            },
+            child: const Text('ذكر ♂️'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              buyAnimal(animal, 'female');
+            },
+            child: const Text('أنثى ♀️'),
+          ),
+        ],
+      ),
+    );
+  }
+void buyAnimal(Animal animal, String gender) {
     if (totalAnimals >= barnCapacity) {
       message('الحظيرة ممتلئة! اشترِ حظيرة أكبر أولاً');
       return;
     }
 
     if (coins < animal.buyPrice) {
-      message('عملاتك غير كافية لشراء ${animal.name}');
+      message('تحتاج ${animal.buyPrice} عملة لشراء ${animal.name}');
       return;
     }
 
     setState(() {
       coins -= animal.buyPrice;
-      animalCounts[animal.id] = animalCounts[animal.id]! + 1;
+      animalCounts[animal.id] = (animalCounts[animal.id] ?? 0) + 1;
+      if (gender == 'male') {
+        maleAnimalCounts[animal.id] = (maleAnimalCounts[animal.id] ?? 0) + 1;
+      } else {
+        femaleAnimalCounts[animal.id] = (femaleAnimalCounts[animal.id] ?? 0) + 1;
+      }
     });
 
     unawaited(saveGame());
-    message('🎉 اشتريت ${animal.name}');
+    message('🎉 اشتريت ${animal.name} ${gender == 'male' ? 'ذكر' : 'أنثى'}');
   }
 
   // شراء حظيرة إضافية
@@ -886,13 +941,15 @@ class _FarmScreenState extends State<FarmScreen> {
     message('💰 بعت ${animal.product} وربحت $earned عملة');
   }
 
-  // تكاثر الحيوانات
-
+  // تكاثر الحيوانات: كل ذكر وأنثى يُستخدمان مرة واحدة فقط
   void breedAnimal(Animal animal) {
-    final count = animalCounts[animal.id] ?? 0;
+    final males = maleAnimalCounts[animal.id] ?? 0;
+    final females = femaleAnimalCounts[animal.id] ?? 0;
+    final usedPairs = bredAnimalPairs[animal.id] ?? 0;
+    final availablePairs = (males < females ? males : females) - usedPairs;
 
-    if (count < 2) {
-      message('تحتاج إلى حيوانين من نفس النوع للتكاثر');
+    if (availablePairs <= 0) {
+      message('تحتاج ذكرًا وأنثى غير مستخدمين في التكاثر من ${animal.name}');
       return;
     }
 
@@ -901,20 +958,40 @@ class _FarmScreenState extends State<FarmScreen> {
       return;
     }
 
-    const breedingPrice = 50;
-
+    final breedingPrice = breedingPriceFor(animal.id);
     if (coins < breedingPrice) {
-      message('تحتاج 50 عملة لرعاية التكاثر');
+      message('تحتاج $breedingPrice عملة للتكاثر');
       return;
     }
 
     setState(() {
       coins -= breedingPrice;
-      animalCounts[animal.id] = count + 1;
+      bredAnimalPairs[animal.id] = usedPairs + 1;
+      animalCounts[animal.id] = (animalCounts[animal.id] ?? 0) + 1;
+
+      // نضيف المولود إلى الجنس الأقل عددًا للمحافظة على توازن القطيع.
+      if (males <= females) {
+        maleAnimalCounts[animal.id] = males + 1;
+      } else {
+        femaleAnimalCounts[animal.id] = females + 1;
+      }
     });
 
     unawaited(saveGame());
-    message('🐣 تمت إضافة ${animal.name} جديد إلى المزرعة');
+    message('🐣 تمت ولادة ${animal.name} جديد! تكلفة التكاثر $breedingPrice عملة');
+  }
+
+  int breedingPriceFor(String animalId) {
+    switch (animalId) {
+      case 'chicken': return 350;
+      case 'duck': return 500;
+      case 'sheep': return 700;
+      case 'goat': return 850;
+      case 'cow': return 1000;
+      case 'buffalo': return 1400;
+      case 'bee': return 1200;
+      default: return 500;
+    }
   }
 
   // واجهة الحيوانات
@@ -952,6 +1029,10 @@ class _FarmScreenState extends State<FarmScreen> {
                     const Divider(),
                     ...allAnimals.map((animal) {
                       final count = animalCounts[animal.id] ?? 0;
+                      final males = maleAnimalCounts[animal.id] ?? 0;
+                      final females = femaleAnimalCounts[animal.id] ?? 0;
+                      final usedPairs = bredAnimalPairs[animal.id] ?? 0;
+                      final freePairs = ((males < females ? males : females) - usedPairs).clamp(0, 999999);
                       final products = animalProducts[animal.id] ?? 0;
                       final lastFed = animalLastFed[animal.id] ?? 0;
 
@@ -990,6 +1071,8 @@ class _FarmScreenState extends State<FarmScreen> {
                                           ),
                                         ),
                                         Text('العدد: $count'),
+                                        Text('ذكور: $males ♂️ | إناث: $females ♀️'),
+                                        Text('الأزواج المتاحة للتكاثر: $freePairs'),
                                         Text(
                                           'إنتاج: ${animal.product} ${animal.productEmoji}',
                                         ),
@@ -1000,15 +1083,14 @@ class _FarmScreenState extends State<FarmScreen> {
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              if (count == 0)
-                                FilledButton(
-                                  onPressed: () {
-                                    buyAnimal(animal);
-                                    refresh(() {});
-                                  },
-                                  child: const Text('شراء الحيوان'),
-                                )
-                              else ...[
+                              FilledButton.tonal(
+                                onPressed: () {
+                                  chooseAnimalGender(animal);
+                                  refresh(() {});
+                                },
+                                child: Text('شراء حيوان جديد - ${animal.buyPrice} 🪙'),
+                              ),
+                              if (count > 0) ...[
                                 Text(
                                   lastFed == 0
                                       ? '🍽️ يحتاج إلى الطعام'
@@ -1049,7 +1131,7 @@ class _FarmScreenState extends State<FarmScreen> {
                                         breedAnimal(animal);
                                         refresh(() {});
                                       },
-                                      child: const Text('تكاثر 50'),
+                                      child: Text('تكاثر ${breedingPriceFor(animal.id)}'),
                                     ),
                                   ],
                                 ),
@@ -1068,7 +1150,7 @@ class _FarmScreenState extends State<FarmScreen> {
                 ),
               ),
             ),
-            actions: [
+                actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('إغلاق'),
